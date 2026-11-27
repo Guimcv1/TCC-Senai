@@ -14,12 +14,10 @@ config = context.config
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.database import Base  # noqa: E402
+from src.database import Base, DATABASE_URL, IS_SQLITE  # noqa: E402
 from src import models  # noqa: E402, F401
 
-database_url = os.getenv("DATABASE_URL")
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -56,6 +54,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        render_as_batch=IS_SQLITE,
     )
 
     with context.begin_transaction():
@@ -77,7 +76,9 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            render_as_batch=IS_SQLITE,
         )
 
         with context.begin_transaction():
