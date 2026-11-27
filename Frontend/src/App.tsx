@@ -72,23 +72,55 @@ function App() {
 
   return (
     <div className="app-shell">
-      <main className="content">
-        <header className="topbar"><div className="breadcrumb"><span>Início</span><b>/</b><strong>{page}</strong></div><button className="refresh-button" onClick={() => void loadData()}>↻ Atualizar</button></header>
-        {error && <div className="api-error"><strong>Não foi possível acessar a API.</strong><span>{error}</span><button onClick={() => void loadData()}>Tentar novamente</button></div>}
-        {loading ? <div className="empty-state"><strong>Carregando dados da API...</strong></div> : <PageContent page={page} orders={orders} products={products} categories={categories} customers={customers} ingredients={ingredients} suppliers={suppliers} navigate={navigate} onCreated={loadData} onNewOrder={() => setShowOrder(true)} />}
-      </main>
-      <aside className="sidebar">
-        <div className="brand"><div><strong>Lanchonete</strong><span>Gestão da lanchonete</span></div></div>
-        <nav className="main-nav"><p className="nav-label">MENU PRINCIPAL</p>{pages.slice(0, 6).map((item) => <NavItem key={item} page={item} active={page} onClick={navigate} count={item === 'Pedidos' ? orders.length : undefined} />)}<p className="nav-label space-label">OPERAÇÃO</p>{pages.slice(6).map((item) => <NavItem key={item} page={item} active={page} onClick={navigate} />)}</nav>
-        <div className="sidebar-bottom"><div className="profile"><div><strong>Administrador</strong><small>Lanchonete</small></div><span>●</span></div></div>
-      </aside>
+      <header className="gh-topbar">
+        <div className="gh-repo-title">
+          <button type="button" className="gh-repo-link" onClick={() => navigate('Visão geral')}>lanchonete</button>
+          <span className="gh-slash">/</span>
+          <strong className="gh-repo-page">{page}</strong>
+          <span className="gh-visibility">Sistema</span>
+        </div>
+        <div className="gh-topbar-actions">
+          <button type="button" className="gh-btn" onClick={() => void loadData()}>↻ Atualizar</button>
+          <button type="button" className="primary-button" onClick={() => setShowOrder(true)}>＋ Novo pedido</button>
+        </div>
+      </header>
+
+      <div className="gh-layout">
+        <main className="content">
+          {error && <div className="api-error"><strong>Não foi possível acessar a API.</strong><span>{error}</span><button onClick={() => void loadData()}>Tentar novamente</button></div>}
+          {loading ? <div className="list-box"><div className="empty-state"><strong>Carregando dados da API...</strong></div></div> : <PageContent page={page} orders={orders} products={products} categories={categories} customers={customers} ingredients={ingredients} suppliers={suppliers} navigate={navigate} onCreated={loadData} onNewOrder={() => setShowOrder(true)} />}
+        </main>
+
+        <aside className="sidebar">
+          <div className="sidebar-header">
+            <strong>Navegação</strong>
+            <span>Gestão</span>
+          </div>
+          <nav className="nav-section">
+            <p className="nav-label">Menu principal</p>
+            {pages.slice(0, 6).map((item) => <NavItem key={item} page={item} active={page} onClick={navigate} count={item === 'Pedidos' ? orders.length : undefined} />)}
+          </nav>
+          <nav className="nav-section">
+            <p className="nav-label">Operação</p>
+            {pages.slice(6).map((item) => <NavItem key={item} page={item} active={page} onClick={navigate} />)}
+          </nav>
+          <div className="sidebar-bottom">
+            <div>
+              <strong>Administrador</strong>
+              <small>Lanchonete</small>
+            </div>
+            <span>● Online</span>
+          </div>
+        </aside>
+      </div>
+
       {showOrder && <OrderModal products={products} customers={customers} addons={addons} onClose={() => setShowOrder(false)} onCreated={async () => { setShowOrder(false); await loadData() }} />}
     </div>
   )
 }
 
 function NavItem({ page, active, onClick, count }: { page: Page; active: Page; onClick: (page: Page) => void; count?: number }) {
-  const icon: Record<Page, string> = { 'Visão geral': '⌂', Pedidos: '▤', Cardápio: '▦', Clientes: '♙', Estoque: '◫', Fornecedores: '▥', Entregas: '⌁', Relatórios: '▤', Configurações: '⚙' }
+  const icon: Record<Page, string> = { 'Visão geral': '⌂', Pedidos: '⊙', Cardápio: '☰', Clientes: '☺', Estoque: '☷', Fornecedores: '⊡', Entregas: '⇄', Relatórios: '▤', Configurações: '⚙' }
   return <button className={active === page ? 'nav-item active' : 'nav-item'} onClick={() => onClick(page)}><span className="nav-icon">{icon[page]}</span>{page}{count !== undefined && <b className="nav-count">{count}</b>}</button>
 }
 
@@ -106,16 +138,16 @@ function PageContent(props: { page: Page; orders: Order[]; products: Product[]; 
 }
 
 function Header({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
-  return <section className="page-heading"><div><p className="eyebrow">LANCHONETE</p><h1>{title}</h1><p className="subheading">{subtitle}</p></div>{action}</section>
+  return <section className="page-heading"><div><h1>{title}</h1><p className="subheading">{subtitle}</p></div>{action}</section>
 }
 
 function Overview({ orders, products, categories, customers, navigate, onNewOrder }: Parameters<typeof PageContent>[0]) {
   const total = orders.reduce((sum, order) => sum + Number(order.total), 0)
   return (
     <>
-      <Header title="Visão geral" subtitle="Dados carregados diretamente do sistema." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} />
-      <section className="list-section">
-        <PanelHeading title="Resumo operacional" subtitle="Indicadores em tempo real" />
+      <Header title="Visão geral" subtitle="Resumo das operações registradas no sistema." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} />
+      <section className="list-box">
+        <BoxHeader title="Resumo operacional" subtitle="4 indicadores" />
         <div className="metrics-list">
           <StatRow label="Vendas registradas" detail="Soma dos pedidos no sistema" value={money(total)} tone="navy" />
           <StatRow label="Pedidos registrados" detail="Total de pedidos emitidos" value={String(orders.length)} tone="purple" />
@@ -123,20 +155,23 @@ function Overview({ orders, products, categories, customers, navigate, onNewOrde
           <StatRow label="Clientes cadastrados" detail="Base de clientes ativa" value={String(customers.length)} tone="green" />
         </div>
       </section>
-      <section className="list-section">
-        <PanelHeading title="Pedidos recentes" subtitle="Últimos registros da API" action={<button className="text-button" onClick={() => navigate('Pedidos')}>Ver todos →</button>} />
+      <section className="list-box">
+        <BoxHeader title="Pedidos recentes" subtitle={`${orders.length} registrado(s)`} action={<button className="text-button" onClick={() => navigate('Pedidos')}>Ver todos →</button>} />
         {orders.length ? <div className="entity-list">{orders.slice(0, 5).map((order) => <OrderRow order={order} key={order.id} customers={customers} />)}</div> : <Empty text="Nenhum pedido cadastrado." />}
       </section>
-      <section className="list-section">
-        <PanelHeading title="Cardápio" subtitle={`${products.length} produtos em ${categories.length} categorias`} action={<button className="text-button" onClick={() => navigate('Cardápio')}>Ver cardápio →</button>} />
+      <section className="list-box">
+        <BoxHeader title="Cardápio" subtitle={`${products.length} produtos · ${categories.length} categorias`} action={<button className="text-button" onClick={() => navigate('Cardápio')}>Ver cardápio →</button>} />
         {products.length ? (
           <div className="entity-list">
             {products.slice(0, 5).map((product) => (
               <div className="list-row" key={product.id}>
-                <span className="row-code">#{product.id}</span>
+                <span className="row-marker" />
                 <div className="row-primary">
-                  <strong>{product.name}</strong>
-                  <span>{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`}</span>
+                  <div className="row-title-line">
+                    <strong>{product.name}</strong>
+                    <span className="gh-label">{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`}</span>
+                  </div>
+                  <div className="row-sub">#{product.id} · {product.ingredients.length} ingrediente(s) na receita</div>
                 </div>
                 <strong className="row-value">{money(product.base_price)}</strong>
               </div>
@@ -152,8 +187,8 @@ function OrdersPage({ orders, customers, onNewOrder, onChanged }: { orders: Orde
   return (
     <>
       <Header title="Pedidos" subtitle="Pedidos registrados pela API." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} />
-      <section className="list-section">
-        <PanelHeading title={`${orders.length} pedidos`} subtitle="Listagem em ordem cronológica" />
+      <section className="list-box">
+        <BoxHeader title={`${orders.length} Pedido(s)`} subtitle="Listagem em ordem cronológica" />
         {orders.length ? <div className="entity-list">{orders.map((order) => <OrderRow order={order} key={order.id} customers={customers} onChanged={onChanged} />)}</div> : <Empty text="Nenhum pedido cadastrado. Crie o primeiro pedido." />}
       </section>
     </>
@@ -166,16 +201,19 @@ function MenuPage({ products, categories, ingredients, onCreated }: { products: 
   return (
     <>
       <Header title="Cardápio" subtitle="Produtos e categorias cadastrados na API." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo produto</button>} />
-      <section className="list-section">
-        <PanelHeading title={`${products.length} produtos`} subtitle={`${categories.length} categorias cadastradas`} />
+      <section className="list-box">
+        <BoxHeader title={`${products.length} Produto(s)`} subtitle={`${categories.length} categoria(s)`} />
         {products.length ? (
           <div className="entity-list">
             {products.map((product) => (
               <div className="list-row" key={product.id}>
-                <span className="row-code">#{product.id}</span>
+                <span className="row-marker" />
                 <div className="row-primary">
-                  <strong>{product.name}</strong>
-                  <span>{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`} · {product.ingredients.length} ingrediente(s)</span>
+                  <div className="row-title-line">
+                    <strong>{product.name}</strong>
+                    <span className="gh-label">{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`}</span>
+                  </div>
+                  <div className="row-sub">#{product.id} · {product.ingredients.length} ingrediente(s) na receita</div>
                 </div>
                 <strong className="row-value">{money(product.base_price)}</strong>
                 <RowActions onEdit={() => setEditing(product)} onDelete={async () => { if (window.confirm(`Remover ${product.name}?`)) { await api.deleteProduct(product.id); await onCreated() } }} />
@@ -196,16 +234,18 @@ function CustomersPage({ customers, onCreated }: { customers: Customer[]; onCrea
   return (
     <>
       <Header title="Clientes" subtitle="Cadastros reais de clientes." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo cliente</button>} />
-      <section className="list-section">
-        <PanelHeading title={`${customers.length} clientes`} subtitle="Lista de clientes cadastrados" />
+      <section className="list-box">
+        <BoxHeader title={`${customers.length} Cliente(s)`} subtitle="Lista de clientes cadastrados" />
         {customers.length ? (
           <div className="entity-list">
             {customers.map((customer) => (
               <div className="list-row" key={customer.id}>
                 <span className="row-code">#{customer.id}</span>
                 <div className="row-primary">
-                  <strong>{customer.name}</strong>
-                  <span>{customer.contact}{customer.address ? ` · ${customer.address}` : ''}</span>
+                  <div className="row-title-line">
+                    <strong>{customer.name}</strong>
+                  </div>
+                  <div className="row-sub">{customer.contact}{customer.address ? ` · ${customer.address}` : ''}</div>
                 </div>
                 <RowActions onEdit={() => setEditing(customer)} onDelete={async () => { if (window.confirm(`Remover ${customer.name}?`)) { await api.deleteCustomer(customer.id); await onCreated() } }} />
               </div>
@@ -225,16 +265,19 @@ function StockPage({ ingredients, suppliers, onCreated }: { ingredients: Ingredi
   return (
     <>
       <Header title="Estoque" subtitle="Ingredientes e quantidades armazenados." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo ingrediente</button>} />
-      <section className="list-section">
-        <PanelHeading title={`${ingredients.length} ingredientes`} subtitle="Saldo disponível em estoque" />
+      <section className="list-box">
+        <BoxHeader title={`${ingredients.length} Ingrediente(s)`} subtitle="Saldo disponível em estoque" />
         {ingredients.length ? (
           <div className="entity-list">
             {ingredients.map((ingredient) => (
               <div className="list-row" key={ingredient.id}>
                 <span className="row-code">#{ingredient.id}</span>
                 <div className="row-primary">
-                  <strong>{ingredient.name}</strong>
-                  <span>Fornecedor: {suppliers.find((supplier) => supplier.id === ingredient.supplier_id)?.name ?? `#${ingredient.supplier_id}`}</span>
+                  <div className="row-title-line">
+                    <strong>{ingredient.name}</strong>
+                    <span className="gh-label">{suppliers.find((supplier) => supplier.id === ingredient.supplier_id)?.name ?? `Fornecedor #${ingredient.supplier_id}`}</span>
+                  </div>
+                  <div className="row-sub">Unidade: {ingredient.unit}</div>
                 </div>
                 <strong className="row-value">{quantityLabel(ingredient.stock_quantity)} {ingredient.unit}</strong>
                 <RowActions onEdit={() => setEditing(ingredient)} onDelete={async () => { if (window.confirm(`Remover ${ingredient.name}?`)) { await api.deleteIngredient(ingredient.id); await onCreated() } }} />
@@ -255,16 +298,18 @@ function SuppliersPage({ suppliers, onCreated }: { suppliers: Supplier[]; onCrea
   return (
     <>
       <Header title="Fornecedores" subtitle="Fornecedores cadastrados na API." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo fornecedor</button>} />
-      <section className="list-section">
-        <PanelHeading title={`${suppliers.length} fornecedores`} subtitle="Parceiros cadastrados" />
+      <section className="list-box">
+        <BoxHeader title={`${suppliers.length} Fornecedor(es)`} subtitle="Parceiros cadastrados" />
         {suppliers.length ? (
           <div className="entity-list">
             {suppliers.map((supplier) => (
               <div className="list-row" key={supplier.id}>
                 <span className="row-code">#{supplier.id}</span>
                 <div className="row-primary">
-                  <strong>{supplier.name}</strong>
-                  <span>{supplier.contact || 'Contato não informado'}</span>
+                  <div className="row-title-line">
+                    <strong>{supplier.name}</strong>
+                  </div>
+                  <div className="row-sub">{supplier.contact || 'Contato não informado'}</div>
                 </div>
                 <RowActions onEdit={() => setEditing(supplier)} onDelete={async () => { if (window.confirm(`Remover ${supplier.name}?`)) { await api.deleteSupplier(supplier.id); await onCreated() } }} />
               </div>
@@ -283,8 +328,8 @@ function DeliveriesPage({ orders, customers }: { orders: Order[]; customers: Cus
   return (
     <>
       <Header title="Entregas" subtitle="Pedidos marcados como delivery na API." />
-      <section className="list-section">
-        <PanelHeading title={`${deliveries.length} entregas`} subtitle="Pedidos com entrega ativa" />
+      <section className="list-box">
+        <BoxHeader title={`${deliveries.length} Entrega(s)`} subtitle="Pedidos com entrega ativa" />
         {deliveries.length ? <div className="entity-list">{deliveries.map((order) => <OrderRow order={order} key={order.id} customers={customers} />)}</div> : <Empty text="Nenhuma entrega registrada." />}
       </section>
     </>
@@ -296,8 +341,8 @@ function ReportsPage({ orders, products, navigate }: { orders: Order[]; products
   return (
     <>
       <Header title="Relatórios" subtitle="Indicadores calculados a partir dos registros da API." />
-      <section className="list-section">
-        <PanelHeading title="Indicadores consolidados" subtitle="Resumo financeiro e operacional" />
+      <section className="list-box">
+        <BoxHeader title="Indicadores consolidados" subtitle="Resumo financeiro e operacional" />
         <div className="metrics-list">
           <StatRow label="Receita total" detail="Valor acumulado dos pedidos" value={money(total)} tone="navy" />
           <StatRow label="Pedidos" detail="Total de pedidos registrados" value={String(orders.length)} tone="purple" />
@@ -305,8 +350,8 @@ function ReportsPage({ orders, products, navigate }: { orders: Order[]; products
           <StatRow label="Delivery" detail="Pedidos com entrega" value={String(orders.filter((order) => order.delivery_type === 'delivery').length)} tone="green" />
         </div>
       </section>
-      <section className="list-section">
-        <PanelHeading title="Dados disponíveis" subtitle="Os relatórios detalhados dependem de pedidos e produtos cadastrados." action={<button className="text-button" onClick={() => navigate('Pedidos')}>Consultar pedidos →</button>} />
+      <section className="list-box">
+        <BoxHeader title="Dados disponíveis" subtitle="Os relatórios detalhados dependem de pedidos e produtos cadastrados." action={<button className="text-button" onClick={() => navigate('Pedidos')}>Consultar pedidos →</button>} />
       </section>
     </>
   )
@@ -317,12 +362,14 @@ function SettingsPage() {
   return (
     <>
       <Header title="Configurações" subtitle="Configurações e diagnóstico da aplicação." />
-      <section className="list-section">
-        <PanelHeading title="Conexão com a API" subtitle="O frontend utiliza a variável VITE_API_URL ou, por padrão, http://localhost:8000/api." />
+      <section className="list-box">
+        <BoxHeader title="Conexão com a API" subtitle="Configuração do endpoint do backend" />
         <div className="settings-row">
           <div>
-            <strong>Status do servidor</strong>
-            <span className={status === 'API online' ? 'status-online' : 'status-neutral'}>{status}</span>
+            <strong>Endpoint configurado</strong>
+            <span className={status === 'API online' ? 'status-online' : 'status-neutral'}>
+              <code>VITE_API_URL</code> ou <code>http://localhost:8000/api</code> · {status}
+            </span>
           </div>
           <button className="primary-button" onClick={async () => { try { const response = await api.health(); setStatus(response.status === 'ok' ? 'API online' : 'API respondeu com estado desconhecido') } catch { setStatus('API indisponível') } }}>Testar conexão</button>
         </div>
@@ -394,15 +441,29 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={(event) => event.stopPropagation()}><div className="modal-heading"><h2>{title}</h2><button className="close-button" onClick={onClose}>×</button></div>{children}</div></div>
 }
 
-function PanelHeading({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) { return <div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div>{action}</div> }
+function BoxHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
+  return (
+    <div className="box-header">
+      <div className="box-header-title">
+        <h2>{title}</h2>
+        <p>{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  )
+}
+
 function Empty({ text }: { text: string }) { return <div className="empty-state"><span>{text}</span></div> }
 
 function StatRow({ label, detail, value, tone }: { label: string; detail: string; value: string; tone: string }) {
   return (
-    <div className={`metric-row tone-${tone}`}>
-      <div className="metric-copy">
-        <strong>{label}</strong>
-        <span>{detail}</span>
+    <div className="metric-row">
+      <div className="metric-left">
+        <span className={`metric-dot tone-${tone}`} />
+        <div className="metric-copy">
+          <strong>{label}</strong>
+          <span>{detail}</span>
+        </div>
       </div>
       <strong className="metric-value">{value}</strong>
     </div>
@@ -424,12 +485,14 @@ function OrderRow({ order, customers, onChanged }: { order: Order; customers: Cu
   return (
     <>
       <div className="list-row">
-        <span className="row-code">#{order.id}</span>
+        <span className="row-marker" />
         <div className="row-primary">
-          <strong>{customer?.name ?? 'Cliente não identificado'}</strong>
-          <span>{order.delivery_type} · canal {order.channel}</span>
+          <div className="row-title-line">
+            <strong>{customer?.name ?? 'Cliente não identificado'}</strong>
+            <span className="gh-label">Status #{order.status_id}</span>
+          </div>
+          <div className="row-sub">#{order.id} · {order.delivery_type} · canal {order.channel}</div>
         </div>
-        <span className="status-tag">Status #{order.status_id}</span>
         <strong className="row-value">{money(order.total)}</strong>
         {onChanged && <RowActions onEdit={() => setEditing(true)} onDelete={async () => { if (window.confirm(`Remover o pedido #${order.id}?`)) { await api.deleteOrder(order.id); await onChanged() } }} />}
       </div>
