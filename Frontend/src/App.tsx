@@ -80,7 +80,7 @@ function App() {
       <aside className="sidebar">
         <div className="brand"><div><strong>Lanchonete</strong><span>Gestão da lanchonete</span></div></div>
         <nav className="main-nav"><p className="nav-label">MENU PRINCIPAL</p>{pages.slice(0, 6).map((item) => <NavItem key={item} page={item} active={page} onClick={navigate} count={item === 'Pedidos' ? orders.length : undefined} />)}<p className="nav-label space-label">OPERAÇÃO</p>{pages.slice(6).map((item) => <NavItem key={item} page={item} active={page} onClick={navigate} />)}</nav>
-        <div className="sidebar-bottom"><div className="profile"><div className="avatar">AD</div><div><strong>Administrador</strong><small>Lanchonete</small></div></div></div>
+        <div className="sidebar-bottom"><div className="profile"><div><strong>Administrador</strong><small>Lanchonete</small></div><span>●</span></div></div>
       </aside>
       {showOrder && <OrderModal products={products} customers={customers} addons={addons} onClose={() => setShowOrder(false)} onCreated={async () => { setShowOrder(false); await loadData() }} />}
     </div>
@@ -95,7 +95,7 @@ function NavItem({ page, active, onClick, count }: { page: Page; active: Page; o
 function PageContent(props: { page: Page; orders: Order[]; products: Product[]; categories: Category[]; customers: Customer[]; ingredients: Ingredient[]; suppliers: Supplier[]; navigate: (page: Page) => void; onCreated: () => Promise<void>; onNewOrder: () => void }) {
   const { page, orders, products, categories, customers, ingredients, suppliers, navigate, onCreated, onNewOrder } = props
   if (page === 'Visão geral') return <Overview {...props} />
-  if (page === 'Pedidos') return <OrdersPage orders={orders} customers={customers} onNewOrder={onNewOrder} />
+  if (page === 'Pedidos') return <OrdersPage orders={orders} customers={customers} onNewOrder={onNewOrder} onChanged={onCreated} />
   if (page === 'Cardápio') return <MenuPage products={products} categories={categories} ingredients={ingredients} onCreated={onCreated} />
   if (page === 'Clientes') return <CustomersPage customers={customers} onCreated={onCreated} />
   if (page === 'Estoque') return <StockPage ingredients={ingredients} suppliers={suppliers} onCreated={onCreated} />
@@ -111,52 +111,224 @@ function Header({ title, subtitle, action }: { title: string; subtitle: string; 
 
 function Overview({ orders, products, categories, customers, navigate, onNewOrder }: Parameters<typeof PageContent>[0]) {
   const total = orders.reduce((sum, order) => sum + Number(order.total), 0)
-  return <><Header title="Visão geral" subtitle="Dados carregados diretamente do sistema." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} /><section className="stats-grid"><StatCard label="Vendas registradas" value={money(total)} icon="↗" tone="navy" /><StatCard label="Pedidos registrados" value={String(orders.length)} icon="▤" tone="purple" /><StatCard label="Ticket médio" value={money(orders.length ? total / orders.length : 0)} icon="⌁" tone="blue" /><StatCard label="Clientes cadastrados" value={String(customers.length)} icon="♙" tone="green" /></section><section className="dashboard-grid"><div className="panel orders-panel"><PanelHeading title="Pedidos recentes" subtitle="Últimos registros da API" action={<button className="text-button" onClick={() => navigate('Pedidos')}>Ver todos →</button>} />{orders.length ? orders.slice(0, 5).map((order) => <OrderRow order={order} key={order.id} customers={customers} />) : <Empty text="Nenhum pedido cadastrado." />}</div><div className="panel summary-panel"><PanelHeading title="Cardápio" subtitle="Produtos disponíveis" action={<button className="text-button" onClick={() => navigate('Cardápio')}>Ver cardápio →</button>} /><div className="big-number">{products.length}<small> produtos em {categories.length} categorias</small></div>{products.length ? <div className="compact-list">{products.slice(0, 5).map((product) => <div key={product.id}><span>{product.name}</span><strong>{money(product.base_price)}</strong></div>)}</div> : <Empty text="Nenhum produto cadastrado." />}</div></section></>
+  return (
+    <>
+      <Header title="Visão geral" subtitle="Dados carregados diretamente do sistema." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} />
+      <section className="list-section">
+        <PanelHeading title="Resumo operacional" subtitle="Indicadores em tempo real" />
+        <div className="metrics-list">
+          <StatRow label="Vendas registradas" detail="Soma dos pedidos no sistema" value={money(total)} tone="navy" />
+          <StatRow label="Pedidos registrados" detail="Total de pedidos emitidos" value={String(orders.length)} tone="purple" />
+          <StatRow label="Ticket médio" detail="Valor médio por pedido" value={money(orders.length ? total / orders.length : 0)} tone="blue" />
+          <StatRow label="Clientes cadastrados" detail="Base de clientes ativa" value={String(customers.length)} tone="green" />
+        </div>
+      </section>
+      <section className="list-section">
+        <PanelHeading title="Pedidos recentes" subtitle="Últimos registros da API" action={<button className="text-button" onClick={() => navigate('Pedidos')}>Ver todos →</button>} />
+        {orders.length ? <div className="entity-list">{orders.slice(0, 5).map((order) => <OrderRow order={order} key={order.id} customers={customers} />)}</div> : <Empty text="Nenhum pedido cadastrado." />}
+      </section>
+      <section className="list-section">
+        <PanelHeading title="Cardápio" subtitle={`${products.length} produtos em ${categories.length} categorias`} action={<button className="text-button" onClick={() => navigate('Cardápio')}>Ver cardápio →</button>} />
+        {products.length ? (
+          <div className="entity-list">
+            {products.slice(0, 5).map((product) => (
+              <div className="list-row" key={product.id}>
+                <span className="row-code">#{product.id}</span>
+                <div className="row-primary">
+                  <strong>{product.name}</strong>
+                  <span>{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`}</span>
+                </div>
+                <strong className="row-value">{money(product.base_price)}</strong>
+              </div>
+            ))}
+          </div>
+        ) : <Empty text="Nenhum produto cadastrado." />}
+      </section>
+    </>
+  )
 }
 
-function OrdersPage({ orders, customers, onNewOrder }: { orders: Order[]; customers: Customer[]; onNewOrder: () => void }) {
-  const [version, setVersion] = useState(0)
-  const reload = () => setVersion(version + 1)
-  return <><Header title="Pedidos" subtitle="Pedidos registrados pela API." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} /><div className="panel table-panel">{orders.length ? orders.map((order) => <OrderRow order={order} key={`${order.id}-${version}`} customers={customers} onChanged={reload} />) : <Empty text="Nenhum pedido cadastrado. Crie o primeiro pedido." />}</div></>
+function OrdersPage({ orders, customers, onNewOrder, onChanged }: { orders: Order[]; customers: Customer[]; onNewOrder: () => void; onChanged: () => Promise<void> }) {
+  return (
+    <>
+      <Header title="Pedidos" subtitle="Pedidos registrados pela API." action={<button className="primary-button" onClick={onNewOrder}>＋ Novo pedido</button>} />
+      <section className="list-section">
+        <PanelHeading title={`${orders.length} pedidos`} subtitle="Listagem em ordem cronológica" />
+        {orders.length ? <div className="entity-list">{orders.map((order) => <OrderRow order={order} key={order.id} customers={customers} onChanged={onChanged} />)}</div> : <Empty text="Nenhum pedido cadastrado. Crie o primeiro pedido." />}
+      </section>
+    </>
+  )
 }
 
 function MenuPage({ products, categories, ingredients, onCreated }: { products: Product[]; categories: Category[]; ingredients: Ingredient[]; onCreated: () => Promise<void> }) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
-  return <><Header title="Cardápio" subtitle="Produtos e categorias cadastrados na API." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo produto</button>} /><div className="panel"><PanelHeading title={`${products.length} produtos`} subtitle={`${categories.length} categorias cadastradas`} />{products.length ? <div className="data-grid">{products.map((product) => <div className="data-card" key={product.id}><div className="food-icon navy">🍔</div><div><strong>{product.name}</strong><small>{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`}</small><b>{money(product.base_price)}</b></div><RowActions onEdit={() => setEditing(product)} onDelete={async () => { if (window.confirm(`Remover ${product.name}?`)) { await api.deleteProduct(product.id); await onCreated() } }} /></div>)}</div> : <Empty text="Nenhum produto cadastrado." />}</div>{showForm && <ProductModal categories={categories} ingredients={ingredients} onClose={() => setShowForm(false)} onCreated={onCreated} />}{editing && <EditProductModal product={editing} categories={categories} ingredients={ingredients} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}</>
+  return (
+    <>
+      <Header title="Cardápio" subtitle="Produtos e categorias cadastrados na API." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo produto</button>} />
+      <section className="list-section">
+        <PanelHeading title={`${products.length} produtos`} subtitle={`${categories.length} categorias cadastradas`} />
+        {products.length ? (
+          <div className="entity-list">
+            {products.map((product) => (
+              <div className="list-row" key={product.id}>
+                <span className="row-code">#{product.id}</span>
+                <div className="row-primary">
+                  <strong>{product.name}</strong>
+                  <span>{categories.find((category) => category.id === product.category_id)?.name ?? `Categoria #${product.category_id}`} · {product.ingredients.length} ingrediente(s)</span>
+                </div>
+                <strong className="row-value">{money(product.base_price)}</strong>
+                <RowActions onEdit={() => setEditing(product)} onDelete={async () => { if (window.confirm(`Remover ${product.name}?`)) { await api.deleteProduct(product.id); await onCreated() } }} />
+              </div>
+            ))}
+          </div>
+        ) : <Empty text="Nenhum produto cadastrado." />}
+      </section>
+      {showForm && <ProductModal categories={categories} ingredients={ingredients} onClose={() => setShowForm(false)} onCreated={onCreated} />}
+      {editing && <EditProductModal product={editing} categories={categories} ingredients={ingredients} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}
+    </>
+  )
 }
 
 function CustomersPage({ customers, onCreated }: { customers: Customer[]; onCreated: () => Promise<void> }) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Customer | null>(null)
-  return <><Header title="Clientes" subtitle="Cadastros reais de clientes." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo cliente</button>} /><div className="panel table-panel">{customers.length ? customers.map((customer) => <div className="customer-row" key={customer.id}><div className="order-avatar navy">{customer.name.slice(0, 2).toUpperCase()}</div><div><strong>{customer.name}</strong><span>{customer.contact} {customer.address ? `· ${customer.address}` : ''}</span></div><small>ID #{customer.id}</small><RowActions onEdit={() => setEditing(customer)} onDelete={async () => { if (window.confirm(`Remover ${customer.name}?`)) { await api.deleteCustomer(customer.id); await onCreated() } }} /></div>) : <Empty text="Nenhum cliente cadastrado." />}</div>{showForm && <CustomerModal onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); await onCreated() }} />}{editing && <CustomerEditModal customer={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}</>
+  return (
+    <>
+      <Header title="Clientes" subtitle="Cadastros reais de clientes." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo cliente</button>} />
+      <section className="list-section">
+        <PanelHeading title={`${customers.length} clientes`} subtitle="Lista de clientes cadastrados" />
+        {customers.length ? (
+          <div className="entity-list">
+            {customers.map((customer) => (
+              <div className="list-row" key={customer.id}>
+                <span className="row-code">#{customer.id}</span>
+                <div className="row-primary">
+                  <strong>{customer.name}</strong>
+                  <span>{customer.contact}{customer.address ? ` · ${customer.address}` : ''}</span>
+                </div>
+                <RowActions onEdit={() => setEditing(customer)} onDelete={async () => { if (window.confirm(`Remover ${customer.name}?`)) { await api.deleteCustomer(customer.id); await onCreated() } }} />
+              </div>
+            ))}
+          </div>
+        ) : <Empty text="Nenhum cliente cadastrado." />}
+      </section>
+      {showForm && <CustomerModal onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); await onCreated() }} />}
+      {editing && <CustomerEditModal customer={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}
+    </>
+  )
 }
 
 function StockPage({ ingredients, suppliers, onCreated }: { ingredients: Ingredient[]; suppliers: Supplier[]; onCreated: () => Promise<void> }) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Ingredient | null>(null)
-  return <><Header title="Estoque" subtitle="Ingredientes e quantidades armazenados." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo ingrediente</button>} /><div className="panel table-panel">{ingredients.length ? ingredients.map((ingredient) => <div className="stock-row" key={ingredient.id}><div><strong>{ingredient.name}</strong><span>Fornecedor: {suppliers.find((supplier) => supplier.id === ingredient.supplier_id)?.name ?? `#${ingredient.supplier_id}`}</span></div><b>{quantityLabel(ingredient.stock_quantity)} {ingredient.unit}</b><RowActions onEdit={() => setEditing(ingredient)} onDelete={async () => { if (window.confirm(`Remover ${ingredient.name}?`)) { await api.deleteIngredient(ingredient.id); await onCreated() } }} /></div>) : <Empty text="Nenhum ingrediente cadastrado." />}</div>{showForm && <IngredientModal suppliers={suppliers} onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); await onCreated() }} />}{editing && <IngredientEditModal ingredient={editing} suppliers={suppliers} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}</>
+  return (
+    <>
+      <Header title="Estoque" subtitle="Ingredientes e quantidades armazenados." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo ingrediente</button>} />
+      <section className="list-section">
+        <PanelHeading title={`${ingredients.length} ingredientes`} subtitle="Saldo disponível em estoque" />
+        {ingredients.length ? (
+          <div className="entity-list">
+            {ingredients.map((ingredient) => (
+              <div className="list-row" key={ingredient.id}>
+                <span className="row-code">#{ingredient.id}</span>
+                <div className="row-primary">
+                  <strong>{ingredient.name}</strong>
+                  <span>Fornecedor: {suppliers.find((supplier) => supplier.id === ingredient.supplier_id)?.name ?? `#${ingredient.supplier_id}`}</span>
+                </div>
+                <strong className="row-value">{quantityLabel(ingredient.stock_quantity)} {ingredient.unit}</strong>
+                <RowActions onEdit={() => setEditing(ingredient)} onDelete={async () => { if (window.confirm(`Remover ${ingredient.name}?`)) { await api.deleteIngredient(ingredient.id); await onCreated() } }} />
+              </div>
+            ))}
+          </div>
+        ) : <Empty text="Nenhum ingrediente cadastrado." />}
+      </section>
+      {showForm && <IngredientModal suppliers={suppliers} onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); await onCreated() }} />}
+      {editing && <IngredientEditModal ingredient={editing} suppliers={suppliers} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}
+    </>
+  )
 }
 
 function SuppliersPage({ suppliers, onCreated }: { suppliers: Supplier[]; onCreated: () => Promise<void> }) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Supplier | null>(null)
-  return <><Header title="Fornecedores" subtitle="Fornecedores cadastrados na API." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo fornecedor</button>} /><div className="panel table-panel">{suppliers.length ? suppliers.map((supplier) => <div className="customer-row" key={supplier.id}><div className="order-avatar blue">F</div><div><strong>{supplier.name}</strong><span>{supplier.contact || 'Contato não informado'}</span></div><small>ID #{supplier.id}</small><RowActions onEdit={() => setEditing(supplier)} onDelete={async () => { if (window.confirm(`Remover ${supplier.name}?`)) { await api.deleteSupplier(supplier.id); await onCreated() } }} /></div>) : <Empty text="Nenhum fornecedor cadastrado." />}</div>{showForm && <SupplierModal onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); await onCreated() }} />}{editing && <SupplierEditModal supplier={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}</>
+  return (
+    <>
+      <Header title="Fornecedores" subtitle="Fornecedores cadastrados na API." action={<button className="primary-button" onClick={() => setShowForm(true)}>＋ Novo fornecedor</button>} />
+      <section className="list-section">
+        <PanelHeading title={`${suppliers.length} fornecedores`} subtitle="Parceiros cadastrados" />
+        {suppliers.length ? (
+          <div className="entity-list">
+            {suppliers.map((supplier) => (
+              <div className="list-row" key={supplier.id}>
+                <span className="row-code">#{supplier.id}</span>
+                <div className="row-primary">
+                  <strong>{supplier.name}</strong>
+                  <span>{supplier.contact || 'Contato não informado'}</span>
+                </div>
+                <RowActions onEdit={() => setEditing(supplier)} onDelete={async () => { if (window.confirm(`Remover ${supplier.name}?`)) { await api.deleteSupplier(supplier.id); await onCreated() } }} />
+              </div>
+            ))}
+          </div>
+        ) : <Empty text="Nenhum fornecedor cadastrado." />}
+      </section>
+      {showForm && <SupplierModal onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); await onCreated() }} />}
+      {editing && <SupplierEditModal supplier={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await onCreated() }} />}
+    </>
+  )
 }
 
 function DeliveriesPage({ orders, customers }: { orders: Order[]; customers: Customer[] }) {
   const deliveries = orders.filter((order) => order.delivery_type === 'delivery')
-  return <><Header title="Entregas" subtitle="Pedidos marcados como delivery na API." /><div className="panel table-panel">{deliveries.length ? deliveries.map((order) => <OrderRow order={order} key={order.id} customers={customers} />) : <Empty text="Nenhuma entrega registrada." />}</div></>
+  return (
+    <>
+      <Header title="Entregas" subtitle="Pedidos marcados como delivery na API." />
+      <section className="list-section">
+        <PanelHeading title={`${deliveries.length} entregas`} subtitle="Pedidos com entrega ativa" />
+        {deliveries.length ? <div className="entity-list">{deliveries.map((order) => <OrderRow order={order} key={order.id} customers={customers} />)}</div> : <Empty text="Nenhuma entrega registrada." />}
+      </section>
+    </>
+  )
 }
 
 function ReportsPage({ orders, products, navigate }: { orders: Order[]; products: Product[]; navigate: (page: Page) => void }) {
   const total = orders.reduce((sum, order) => sum + Number(order.total), 0)
-  return <><Header title="Relatórios" subtitle="Indicadores calculados a partir dos registros da API." /><section className="stats-grid"><StatCard label="Receita total" value={money(total)} icon="↗" tone="navy" /><StatCard label="Pedidos" value={String(orders.length)} icon="▤" tone="purple" /><StatCard label="Produtos" value={String(products.length)} icon="▦" tone="blue" /><StatCard label="Delivery" value={String(orders.filter((order) => order.delivery_type === 'delivery').length)} icon="⌁" tone="green" /></section><div className="panel report-panel"><h2>Dados disponíveis</h2><p>Os relatórios detalhados dependem de pedidos e produtos cadastrados.</p><button className="text-button" onClick={() => navigate('Pedidos')}>Consultar pedidos →</button></div></>
+  return (
+    <>
+      <Header title="Relatórios" subtitle="Indicadores calculados a partir dos registros da API." />
+      <section className="list-section">
+        <PanelHeading title="Indicadores consolidados" subtitle="Resumo financeiro e operacional" />
+        <div className="metrics-list">
+          <StatRow label="Receita total" detail="Valor acumulado dos pedidos" value={money(total)} tone="navy" />
+          <StatRow label="Pedidos" detail="Total de pedidos registrados" value={String(orders.length)} tone="purple" />
+          <StatRow label="Produtos" detail="Itens cadastrados no cardápio" value={String(products.length)} tone="blue" />
+          <StatRow label="Delivery" detail="Pedidos com entrega" value={String(orders.filter((order) => order.delivery_type === 'delivery').length)} tone="green" />
+        </div>
+      </section>
+      <section className="list-section">
+        <PanelHeading title="Dados disponíveis" subtitle="Os relatórios detalhados dependem de pedidos e produtos cadastrados." action={<button className="text-button" onClick={() => navigate('Pedidos')}>Consultar pedidos →</button>} />
+      </section>
+    </>
+  )
 }
 
 function SettingsPage() {
   const [status, setStatus] = useState('Não verificado')
-  return <><Header title="Configurações" subtitle="Configurações e diagnóstico da aplicação." /><div className="panel settings-card"><h2>Conexão com a API</h2><p>O frontend utiliza a variável <code>VITE_API_URL</code> ou, por padrão, http://localhost:8000/api.</p><button className="primary-button" onClick={async () => { try { const response = await api.health(); setStatus(response.status === 'ok' ? 'API online' : 'API respondeu com estado desconhecido') } catch { setStatus('API indisponível') } }}>Testar conexão</button><strong className={status === 'API online' ? 'online' : ''}>{status}</strong></div></>
+  return (
+    <>
+      <Header title="Configurações" subtitle="Configurações e diagnóstico da aplicação." />
+      <section className="list-section">
+        <PanelHeading title="Conexão com a API" subtitle="O frontend utiliza a variável VITE_API_URL ou, por padrão, http://localhost:8000/api." />
+        <div className="settings-row">
+          <div>
+            <strong>Status do servidor</strong>
+            <span className={status === 'API online' ? 'status-online' : 'status-neutral'}>{status}</span>
+          </div>
+          <button className="primary-button" onClick={async () => { try { const response = await api.health(); setStatus(response.status === 'ok' ? 'API online' : 'API respondeu com estado desconhecido') } catch { setStatus('API indisponível') } }}>Testar conexão</button>
+        </div>
+      </section>
+    </>
+  )
 }
 
 function EditProductModal({ product, categories, ingredients, onClose, onSaved }: { product: Product; categories: Category[]; ingredients: Ingredient[]; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -224,12 +396,46 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 function PanelHeading({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) { return <div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div>{action}</div> }
 function Empty({ text }: { text: string }) { return <div className="empty-state"><span>{text}</span></div> }
-function StatCard({ label, value, icon, tone }: { label: string; value: string; icon: string; tone: string }) { return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><div className="stat-copy"><span>{label}</span><strong>{value}</strong><small>Dados da API</small></div></div> }
-function RowActions({ onEdit, onDelete }: { onEdit: () => void | Promise<void>; onDelete: () => void | Promise<void> }) { return <div className="row-actions"><button type="button" className="row-action-button" title="Editar" onClick={() => void onEdit()}>✎</button><button type="button" className="row-action-button danger" title="Remover" onClick={() => void onDelete()}>−</button></div> }
-function OrderRow({ order, customers, onChanged }: { order: Order; customers: Customer[]; onChanged?: () => void }) {
+
+function StatRow({ label, detail, value, tone }: { label: string; detail: string; value: string; tone: string }) {
+  return (
+    <div className={`metric-row tone-${tone}`}>
+      <div className="metric-copy">
+        <strong>{label}</strong>
+        <span>{detail}</span>
+      </div>
+      <strong className="metric-value">{value}</strong>
+    </div>
+  )
+}
+
+function RowActions({ onEdit, onDelete }: { onEdit: () => void | Promise<void>; onDelete: () => void | Promise<void> }) {
+  return (
+    <div className="row-actions">
+      <button type="button" className="row-action-link" onClick={() => void onEdit()}>Editar</button>
+      <button type="button" className="row-action-link danger" onClick={() => void onDelete()}>Remover</button>
+    </div>
+  )
+}
+
+function OrderRow({ order, customers, onChanged }: { order: Order; customers: Customer[]; onChanged?: () => void | Promise<void> }) {
   const customer = customers.find((item) => item.id === order.customer_id)
   const [editing, setEditing] = useState(false)
-  return <><div className="order-row"><div className="order-avatar navy">{customer?.name.slice(0, 2).toUpperCase() ?? '—'}</div><div className="order-details"><strong>{customer?.name ?? 'Cliente não identificado'}</strong><span>{order.delivery_type} · canal {order.channel}</span></div><div className="order-total"><strong>{money(order.total)}</strong><span>Pedido #{order.id}</span></div><span className="status-pill">Status #{order.status_id}</span>{onChanged && <RowActions onEdit={() => setEditing(true)} onDelete={async () => { if (window.confirm(`Remover o pedido #${order.id}?`)) { await api.deleteOrder(order.id); onChanged() } }} />}</div>{editing && onChanged && <OrderEditModal order={order} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged() }} />}</>
+  return (
+    <>
+      <div className="list-row">
+        <span className="row-code">#{order.id}</span>
+        <div className="row-primary">
+          <strong>{customer?.name ?? 'Cliente não identificado'}</strong>
+          <span>{order.delivery_type} · canal {order.channel}</span>
+        </div>
+        <span className="status-tag">Status #{order.status_id}</span>
+        <strong className="row-value">{money(order.total)}</strong>
+        {onChanged && <RowActions onEdit={() => setEditing(true)} onDelete={async () => { if (window.confirm(`Remover o pedido #${order.id}?`)) { await api.deleteOrder(order.id); await onChanged() } }} />}
+      </div>
+      {editing && onChanged && <OrderEditModal order={order} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void onChanged() }} />}
+    </>
+  )
 }
 
 function OrderEditModal({ order, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: () => void }) {
